@@ -32,3 +32,12 @@ services:
       SPARK_WORKER_CORES: 4
       SPARK_WORKER_MEMORY: 6g
     ports: ["8081:8081"]
+
+  # Long-running streaming apps (speed path). Batch jobs are triggered by Airflow.
+  stream-bronze:
+    <<: *spark
+    container_name: stream-bronze
+    hostname: stream-bronze
+    depends_on: [spark-master, kafka]
+    restart: unless-stopped
+    command: /opt/spark/bin/spark-submit --conf spark.driver.host=stream-bronze bronze/stream_ingest.py
