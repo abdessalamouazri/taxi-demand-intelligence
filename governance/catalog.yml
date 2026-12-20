@@ -1,0 +1,73 @@
+# Metadata catalog (as code): every dataset, its owner, PII status, retention and lineage.
+# Owners: AO = Abdessalam Ouazri, MB = Moad Berami.
+
+datasets:
+  # ---------- Bronze: raw, as received ----------
+  - name: bronze.trips_batch
+    owner: AO
+    source: NYC TLC Parquet files (data/raw/trips)
+    pii: none
+    retention: kept (public open data)
+  - name: bronze.trips_live
+    owner: AO
+    source: kafka topic trips_live
+    pii: driver_id (indirect identifier)
+    retention: erasable on request (gdpr/erase_driver.py)
+  - name: bronze.drivers_cdc
+    owner: AO
+    source: Debezium cdc.public.drivers (fleet.drivers)
+    pii: full_name, phone, license_number, driver_id
+    retention: erasable on request; Kafka topic retention 7 days
+  - name: bronze.zones
+    owner: AO
+    source: taxi_zone_lookup.csv
+    pii: none
+
+  # ---------- Silver: cleaned, typed, deduplicated, quality-checked ----------
+  - name: silver.trips
+    owner: AO
+    upstream: [bronze.trips_batch]
+    quality: Great Expectations suite trips_silver_entry + row rules (common/transforms.py)
+    pii: none
+  - name: silver.trips_quarantine
+    owner: AO
+    upstream: [bronze.trips_batch]
+    description: rows rejected by quality rules, with the list of failed rules
+  - name: silver.trips_live
+    owner: AO
+    upstream: [bronze.trips_live]
+    pii: driver_key (salted SHA-256 pseudonym)
+  - name: silver.drivers
+    owner: AO
+    upstream: [bronze.drivers_cdc]
+    pii: driver_key, license_hash (pseudonymized); name and phone dropped
+
+  # ---------- Gold: business-ready, no direct PII ----------
+  - name: gold.zone_hourly
+    owner: MB
+    upstream: [silver.trips, gold.zone_hourly_speed]
+    description: Lambda serving view, batch rows win over speed rows
+    exported_to: serving.zone_hourly
+  - name: gold.zone_hourly_speed
+    owner: MB
+    upstream: [silver.trips_live]
+  - name: gold.trips_cube
+    owner: MB
+    upstream: [silver.trips, gold.dim_zone]
+    exported_to: serving.trips_cube
+  - name: gold.dim_zone
+    owner: MB
+    upstream: [bronze.zones]
+    exported_to: serving.dim_zone
+  - name: gold.demand_features
+    owner: MB
+    upstream: [gold.zone_hourly]
+  - name: gold.demand_forecast
+    owner: MB
+    upstream: [gold.demand_features, mlflow model taxi-demand]
+    exported_to: serving.demand_forecast
+
+access:
+  minio: lakehouse bucket "lake", credentials only in .env (never committed)
+  postgres.fleet: source system, read by Debezium only
+  postgres.serving: read-only role for Superset and Grafana (to add before production)
