@@ -31,7 +31,8 @@ with DAG(
     features = spark_task("gold_demand_features", "gold/features.py")
     train = spark_task("ml_train_and_register", "ml/train_demand.py")
     score = spark_task("ml_score_next_hour", "ml/score_demand.py")
+    optimize = spark_task("maintenance_optimize", "maintenance/optimize.py")
 
     bronze >> silver_trips >> [zone_hourly, cube]
     zone_hourly >> features >> train >> score
-    silver_drivers
+    silver_drivers >> optimize
