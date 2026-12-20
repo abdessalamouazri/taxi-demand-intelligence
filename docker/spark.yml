@@ -10,6 +10,7 @@ x-spark: &spark
     PII_SALT: ${PII_SALT}
     MLFLOW_TRACKING_URI: http://mlflow:5000
     GX_ANALYTICS_ENABLED: "false"
+    GIT_PYTHON_REFRESH: quiet   # silences MLflow "no git" warning
   volumes:
     - ../spark_jobs:/opt/jobs
     - ../data:/data
@@ -19,7 +20,6 @@ services:
   spark-master:
     <<: *spark
     build: {context: ./spark, target: spark}
-    pull_policy: build
     container_name: spark-master
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
     ports: ["8080:8080", "7077:7077"]
