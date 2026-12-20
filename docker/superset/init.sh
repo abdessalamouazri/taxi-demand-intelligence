@@ -1,0 +1,9 @@
+#!/bin/sh
+# Initializes Superset metadata, the admin user and the "serving" database connection.
+set -e
+superset db upgrade
+superset fab create-admin --username "$ADMIN_USER" --password "$ADMIN_PASSWORD" \
+  --firstname Admin --lastname User --email admin@example.com || true
+superset init
+superset set-database-uri --database_name serving --uri "$SERVING_URI"
+exec gunicorn --bind 0.0.0.0:8088 --workers 2 --timeout 120 "superset.app:create_app()"

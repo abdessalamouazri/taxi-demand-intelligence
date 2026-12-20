@@ -1,0 +1,51 @@
+{
+  "uid": "taxi-live",
+  "title": "Taxi - Live operations",
+  "refresh": "10s",
+  "time": {"from": "now-30m", "to": "now"},
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Trips (last full minute)",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 5},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT trips FROM kpi_live WHERE window_end <= now() ORDER BY window_start DESC LIMIT 1"}]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Revenue (last full minute, $)",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 5},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "fieldConfig": {"defaults": {"unit": "currencyUSD"}},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT revenue FROM kpi_live WHERE window_end <= now() ORDER BY window_start DESC LIMIT 1"}]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Kafka trips ingested / s",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"trips_live\"}[1m]))"}]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Fleet CDC events / s",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [{"refId": "A", "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"cdc.public.drivers\"}[1m]))"}]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Trips per minute",
+      "gridPos": {"x": 0, "y": 5, "w": 12, "h": 9},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "targets": [{"refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT window_start AS time, trips FROM kpi_live WHERE $__timeFilter(window_start) ORDER BY 1"}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Revenue per minute ($)",
+      "gridPos": {"x": 12, "y": 5, "w": 12, "h": 9},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "fieldConfig": {"defaults": {"unit": "currencyUSD"}},
+      "targets": [{"refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT window_start AS time, revenue FROM kpi_live WHERE $__timeFilter(window_start) ORDER BY 1"}]
+    }
+  ]
+}
