@@ -9,6 +9,7 @@ x-spark: &spark
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     PII_SALT: ${PII_SALT}
     MLFLOW_TRACKING_URI: http://mlflow:5000
+    GX_ANALYTICS_ENABLED: "false"
   volumes:
     - ../spark_jobs:/opt/jobs
     - ../data:/data
