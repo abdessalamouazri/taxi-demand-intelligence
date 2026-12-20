@@ -1,0 +1,12 @@
+# data & runtime
+data/
+*.parquet
+.env
+__pycache__/
+*.pyc
+.venv/
+logs/
+
+# office lock files / old drafts
+~$*
+/Cahier_des_charges_*.docx
