@@ -30,7 +30,8 @@ def _to_gold(batch: DataFrame, _batch_id: int) -> None:
 
 
 def start(spark: SparkSession):
-    trips = spark.readStream.format("delta").load(path("silver", "trips_live"))
+    trips = (spark.readStream.format("delta").option("skipChangeCommits", "true")
+             .load(path("silver", "trips_live")))
     per_minute = (trips.withWatermark("event_time", "2 minutes")
                   .groupBy(F.window("event_time", "1 minute"))
                   .agg(F.count("*").alias("trips"), F.sum("total_amount").alias("revenue"),
