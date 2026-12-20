@@ -34,7 +34,7 @@ Postgres fleet ──Debezium CDC──┘   (Delta Lake on MinIO)          │
 
 ```bash
 cp .env.example .env
-python scripts/download_tlc.py --months 2024-01 2024-06   # ~20M trips
+python scripts/download_tlc.py --history 2024-01 2024-06 --replay 2024-07   # ~20M trips
 docker compose up -d --build
 ```
 

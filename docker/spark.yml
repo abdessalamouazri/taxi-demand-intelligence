@@ -1,6 +1,6 @@
 # Spark standalone cluster: 1 master + 1 worker. Jobs are mounted from ../spark_jobs.
 x-spark: &spark
-  build: {context: ./spark, target: spark}
+  pull_policy: never  # built by the spark-master service
   image: taxi-spark:latest
   environment: &spark-env
     AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
@@ -16,6 +16,8 @@ x-spark: &spark
 services:
   spark-master:
     <<: *spark
+    build: {context: ./spark, target: spark}
+    pull_policy: build
     container_name: spark-master
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
     ports: ["8080:8080", "7077:7077"]

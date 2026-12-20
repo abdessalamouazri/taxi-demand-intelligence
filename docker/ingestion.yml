@@ -1,0 +1,30 @@
+# Data generators: live trip replay (-> Kafka) and fleet DB activity (-> Debezium CDC).
+x-tools: &tools
+  pull_policy: never  # built by the producer service
+  image: taxi-tools:latest
+  volumes:
+    - ../ingestion:/app
+    - ../data:/data:ro
+  restart: unless-stopped
+
+services:
+  producer:
+    <<: *tools
+    build: ./tools
+    pull_policy: build
+    container_name: producer
+    depends_on:
+      kafka: {condition: service_healthy}
+    environment:
+      REPLAY_SPEED: ${REPLAY_SPEED}
+    command: python producer/replay_trips.py
+
+  fleet-simulator:
+    <<: *tools
+    container_name: fleet-simulator
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: python fleet/simulate_fleet.py
