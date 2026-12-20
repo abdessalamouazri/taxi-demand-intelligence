@@ -2,7 +2,8 @@
 
 Pickup times are shifted so the first trip happens "now", then trips are emitted
 following their real rhythm, accelerated by REPLAY_SPEED (60 = one hour per minute).
-Each trip gets a random driver_id so the stream can be joined with the fleet (CDC).
+Each trip gets a random *active* driver from the fleet DB (refreshed every minute), so
+erased or suspended drivers stop receiving trips.
 """
 import glob
 import json
@@ -10,16 +11,33 @@ import os
 import random
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pyarrow.compute as pc
+import psycopg2
 import pyarrow.parquet as pq
-from confluent_kafka import Producer
+from confluent_kafka import Consumer, Producer, TopicPartition
 
 TOPIC = os.getenv("TOPIC", "trips_live")
 SPEED = float(os.getenv("REPLAY_SPEED", "60"))
-N_DRIVERS = int(os.getenv("N_DRIVERS", "10000"))
 FILES = sorted(glob.glob("/data/raw/replay/*.parquet"))
+
+
+def last_replayed_pickup() -> datetime | None:
+    """Read the last message of each partition so a restart resumes instead of replaying."""
+    consumer = Consumer({"bootstrap.servers": os.getenv("KAFKA", "kafka:9092"), "group.id": "replay-resume"})
+    meta = consumer.list_topics(TOPIC, timeout=10).topics.get(TOPIC)
+    latest = None
+    for p in (meta.partitions if meta and not meta.error else {}):
+        low, high = consumer.get_watermark_offsets(TopicPartition(TOPIC, p), timeout=10)
+        if high > low:
+            consumer.assign([TopicPartition(TOPIC, p, high - 1)])
+            msg = consumer.poll(10)
+            if msg and not msg.error():
+                pickup = datetime.fromisoformat(json.loads(msg.value())["tpep_pickup_datetime"])
+                latest = max(latest, pickup) if latest else pickup
+    consumer.close()
+    return latest
 
 
 def load_sorted_trips():
@@ -27,16 +45,33 @@ def load_sorted_trips():
     year, month = map(int, FILES[0].rsplit("_", 1)[1][:7].split("-"))
     start = datetime(year, month, 1)
     end = datetime(year + month // 12, month % 12 + 1, 1)
+    resume = last_replayed_pickup()
+    if resume:
+        print(f"Resuming after {resume}", flush=True)
+        start = max(start, resume + timedelta(seconds=1))
     table = pq.read_table(FILES[0])
     pickup = table["tpep_pickup_datetime"]
     table = table.filter(pc.and_(pc.greater_equal(pickup, start), pc.less(pickup, end)))
     return table.sort_by("tpep_pickup_datetime")
 
 
+_drivers = {"ids": [], "loaded_at": 0.0}
+
+
+def active_driver() -> int:
+    if time.time() - _drivers["loaded_at"] > 60 or not _drivers["ids"]:
+        with psycopg2.connect(host="postgres", dbname="fleet", user=os.environ["POSTGRES_USER"],
+                              password=os.environ["POSTGRES_PASSWORD"]) as conn, conn.cursor() as cur:
+            cur.execute("SELECT driver_id FROM drivers WHERE status = 'active'")
+            _drivers["ids"] = [r[0] for r in cur.fetchall()] or [0]
+        _drivers["loaded_at"] = time.time()
+    return random.choice(_drivers["ids"])
+
+
 def to_event(row: dict, event_time: datetime) -> bytes:
     row = {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in row.items()}
     row["trip_id"] = str(uuid.uuid4())
-    row["driver_id"] = random.randint(1, N_DRIVERS)
+    row["driver_id"] = active_driver()
     row["event_time"] = event_time.isoformat()
     return json.dumps(row).encode()
 
