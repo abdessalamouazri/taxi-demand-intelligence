@@ -13,6 +13,7 @@ x-spark: &spark
   volumes:
     - ../spark_jobs:/opt/jobs
     - ../data:/data
+    - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
 
 services:
   spark-master:
@@ -31,7 +32,7 @@ services:
     environment:
       <<: *spark-env
       SPARK_WORKER_CORES: 4
-      SPARK_WORKER_MEMORY: 6g
+      SPARK_WORKER_MEMORY: 8g
     ports: ["8081:8081"]
 
   # Long-running streaming apps (speed path). Batch jobs are triggered by Airflow.
@@ -41,4 +42,12 @@ services:
     hostname: stream-bronze
     depends_on: [spark-master, kafka]
     restart: unless-stopped
-    command: /opt/spark/bin/spark-submit --conf spark.driver.host=stream-bronze bronze/stream_ingest.py
+    command: /opt/spark/bin/spark-submit --conf spark.executor.memory=1g --conf spark.driver.host=stream-bronze bronze/stream_ingest.py
+
+  stream-speed:
+    <<: *spark
+    container_name: stream-speed
+    hostname: stream-speed
+    depends_on: [stream-bronze, postgres]
+    restart: unless-stopped
+    command: /opt/spark/bin/spark-submit --conf spark.executor.memory=1g --conf spark.driver.host=stream-speed speed/speed_layer.py

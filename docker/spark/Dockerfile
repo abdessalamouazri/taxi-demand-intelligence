@@ -20,7 +20,7 @@ RUN chmod 644 /opt/spark/jars/*.jar
 COPY requirements.txt /tmp/requirements.txt
 RUN pip3 install --no-cache-dir -r /tmp/requirements.txt
 
-COPY spark-defaults.conf /opt/spark/conf/spark-defaults.conf
+# spark-defaults.conf is mounted by docker/spark.yml (no rebuild needed to tune it)
 ENV PYTHONPATH=/opt/jobs PYSPARK_PYTHON=python3
 WORKDIR /opt/jobs
 USER spark
