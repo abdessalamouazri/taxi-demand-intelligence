@@ -5,7 +5,9 @@
 1. Source: delete the driver in Postgres (Debezium propagates a delete event).
 2. Bronze: delete raw CDC events and live trips that carry the driver_id.
 3. Silver: delete the pseudonymized driver; unlink their trips (driver_key -> NULL).
-4. VACUUM RETAIN 0 HOURS so old Parquet files holding the data are physically removed.
+4. VACUUM RETAIN 1 HOURS. Never 0: with streams writing, VACUUM 0 deletes files of
+   in-flight commits and corrupts the table. Files rewritten by this DELETE are removed
+   physically by the daily maintenance VACUUM (24 h retention on PII tables).
 5. Record the erasure (hash only, never the id) in gdpr/erasure_log.
 Kafka copies expire with the topic retention (7 days, see docker/kafka.yml).
 """
@@ -52,9 +54,11 @@ for layer, table, action in ACTIONS:
     location = path(layer, table)
     if DeltaTable.isDeltaTable(spark, location):
         delta = DeltaTable.forPath(spark, location)
-        with_retry(lambda: action(delta))
-        delta.vacuum(0)
-        print(f"{layer}.{table}: erased and vacuumed")
+        # Compact first: a fast DELETE fits between two streaming commits (30 s).
+        delta.optimize().executeCompaction()
+        with_retry(lambda: action(delta), attempts=10)
+        delta.vacuum(1)
+        print(f"{layer}.{table}: erased (physical purge by next maintenance VACUUM)")
 
 (spark.createDataFrame([(key,)], ["driver_key"])
  .withColumn("erased_at", F.current_timestamp())

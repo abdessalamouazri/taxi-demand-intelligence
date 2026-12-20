@@ -54,8 +54,10 @@ The metadata catalog (owners, PII, lineage) is `governance/catalog.yml`.
 
 ## Known limits (for the report)
 
-- **VACUUM RETAIN 0 HOURS** is required to physically erase GDPR data, but Delta warns it can
-  remove files of an in-flight concurrent write. Run erasures in a quiet window, or stop
-  `stream-bronze`/`stream-speed` for the few minutes it takes.
+- **GDPR physical deletion takes up to ~24 h**: the erasure job deletes logically at once, and the
+  daily maintenance VACUUM (24 h retention on PII tables) removes the old files. VACUUM 0 is
+  never used: we tried it and it corrupted a table by deleting a file a stream was committing.
+- **Kafka keeps erased data up to 7 days** (topic retention); a Bronze rebuild from Kafka in that
+  window must be followed by re-running the erasures listed in `gdpr/erasure_log`.
 - The live stream is a **replay** of July 2024 shifted to "now", not a native feed.
 - `bitnamilegacy/minio` is a frozen image (official MinIO images left Docker Hub).
