@@ -1,0 +1,37 @@
+"""Daily batch pipeline: Bronze -> Silver (GX gate) -> Gold -> ML train -> scoring.
+
+Each task submits one Spark job from spark_jobs/ to the standalone cluster.
+The streaming apps (stream-bronze, stream-speed) run continuously outside Airflow.
+"""
+from datetime import datetime, timedelta
+
+from airflow import DAG
+from airflow.operators.bash import BashOperator
+
+SUBMIT = "cd /opt/jobs && /opt/spark/bin/spark-submit --conf spark.driver.host=airflow {}"
+
+
+def spark_task(task_id: str, job: str) -> BashOperator:
+    return BashOperator(task_id=task_id, bash_command=SUBMIT.format(job))
+
+
+with DAG(
+    dag_id="taxi_pipeline",
+    start_date=datetime(2026, 12, 1),
+    schedule="@daily",
+    catchup=False,
+    default_args={"retries": 1, "retry_delay": timedelta(minutes=2)},
+    tags=["lambda", "batch"],
+) as dag:
+    bronze = spark_task("bronze_batch_ingest", "bronze/batch_ingest.py")
+    silver_trips = spark_task("silver_trips_with_gx", "silver/trips_batch.py")
+    silver_drivers = spark_task("silver_drivers_cdc", "silver/drivers.py")
+    zone_hourly = spark_task("gold_zone_hourly_reconcile", "gold/zone_hourly.py")
+    cube = spark_task("gold_cube", "gold/cube.py")
+    features = spark_task("gold_demand_features", "gold/features.py")
+    train = spark_task("ml_train_and_register", "ml/train_demand.py")
+    score = spark_task("ml_score_next_hour", "ml/score_demand.py")
+
+    bronze >> silver_trips >> [zone_hourly, cube]
+    zone_hourly >> features >> train >> score
+    silver_drivers

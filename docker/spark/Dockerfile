@@ -24,3 +24,19 @@ RUN pip3 install --no-cache-dir -r /tmp/requirements.txt
 ENV PYTHONPATH=/opt/jobs PYSPARK_PYTHON=python3
 WORKDIR /opt/jobs
 USER spark
+
+# Airflow on top of the Spark image: the DAG submits jobs with the exact same Spark setup.
+# Airflow lives in its own venv so its pinned deps never clash with the job libraries.
+FROM spark AS airflow
+USER root
+ARG AIRFLOW_VERSION=2.10.5
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv \
+ && rm -rf /var/lib/apt/lists/* \
+ && python3 -m venv /opt/airflow-venv \
+ && /opt/airflow-venv/bin/pip install --no-cache-dir "apache-airflow[postgres]==${AIRFLOW_VERSION}" \
+    --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.10.txt" \
+ && mkdir -p /opt/airflow && chown spark /opt/airflow
+# venv appended (not prepended) so python3 stays the system Python used by Spark jobs
+ENV AIRFLOW_HOME=/opt/airflow PYSPARK_PYTHON=/usr/bin/python3 PYSPARK_DRIVER_PYTHON=/usr/bin/python3 \
+    PATH=${PATH}:/opt/airflow-venv/bin
+USER spark
