@@ -4,3 +4,4 @@ name: taxi
 
 include:
   - {path: docker/storage.yml, env_file: .env}
+  - {path: docker/kafka.yml, env_file: .env}
