@@ -1,0 +1,14 @@
+# MLflow tracking server + model registry. Artifacts are proxied (clients need no S3 setup).
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.18.0
+    container_name: mlflow
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+    ports: ["5000:5000"]
+    volumes: [mlflow_data:/mlflow]
+
+volumes:
+  mlflow_data:
