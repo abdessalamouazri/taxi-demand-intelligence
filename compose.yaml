@@ -1,0 +1,6 @@
+# Entry point. Each domain lives in its own file under docker/.
+# Every included file reads variables from the root .env.
+name: taxi
+
+include:
+  - {path: docker/storage.yml, env_file: .env}
