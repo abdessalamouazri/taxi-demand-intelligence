@@ -34,9 +34,10 @@ with DAG(
     features = spark_task("gold_demand_features", "gold/features.py")
     train = spark_task("ml_train_and_register", "ml/train_demand.py")
     score = spark_task("ml_score_next_hour", "ml/score_demand.py")
+    purge = spark_task("maintenance_purge_bronze", "maintenance/purge_bronze.py")
     optimize = spark_task("maintenance_optimize", "maintenance/optimize.py")
 
     bronze >> silver_trips >> [zone_hourly, star]
     star >> cube
     zone_hourly >> features >> train >> score
-    silver_drivers >> optimize
+    silver_drivers >> purge >> optimize  # VACUUM in optimize removes purged files

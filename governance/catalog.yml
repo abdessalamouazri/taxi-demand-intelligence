@@ -12,12 +12,13 @@ datasets:
     owner: AO
     source: kafka topic trips_live
     pii: driver_id (indirect identifier)
-    retention: erasable on request (gdpr/erase_driver.py)
+    retention: 30 days (maintenance/purge_bronze.py); erasable on request (gdpr/erase_driver.py)
   - name: bronze.drivers_cdc
     owner: AO
     source: Debezium cdc.public.drivers (fleet.drivers)
     pii: full_name, phone, license_number, driver_id
-    retention: erasable on request; Kafka topic retention 7 days
+    retention: superseded and deleted-driver events purged after 30 days (maintenance/purge_bronze.py);
+      erasable on request; Kafka topic retention 7 days
   - name: bronze.zones
     owner: AO
     source: taxi_zone_lookup.csv
@@ -51,14 +52,46 @@ datasets:
   - name: gold.zone_hourly_speed
     owner: MB
     upstream: [silver.trips_live]
-  - name: gold.trips_cube
+  - name: gold.fact_trips
     owner: MB
-    upstream: [silver.trips, gold.dim_zone]
-    exported_to: serving.trips_cube
+    upstream: [silver.trips]
+    description: star schema fact, grain hour x pickup zone x dropoff zone x payment x vendor
+  - name: gold.dim_time
+    owner: MB
+    upstream: [gold.fact_trips]
+    exported_to: serving.dim_time
   - name: gold.dim_zone
     owner: MB
     upstream: [bronze.zones]
     exported_to: serving.dim_zone
+  - name: gold.dim_vendor
+    owner: MB
+    description: TLC vendor codes (operators)
+    exported_to: serving.dim_vendor
+  - name: gold.dim_payment
+    owner: MB
+    description: TLC payment type codes
+    exported_to: serving.dim_payment
+  - name: gold.trips_cube
+    owner: MB
+    upstream: [gold.fact_trips, gold.dim_time, gold.dim_zone, gold.dim_payment]
+    description: GROUP BY CUBE (month, hour, borough, payment)
+    exported_to: serving.trips_cube
+  - name: gold.trips_geo_rollup
+    owner: MB
+    upstream: [gold.fact_trips, gold.dim_zone]
+    description: GROUP BY ROLLUP (borough, zone)
+    exported_to: serving.trips_geo_rollup
+  - name: gold.trips_calendar_cube
+    owner: MB
+    upstream: [gold.fact_trips, gold.dim_time, gold.dim_vendor]
+    description: GROUP BY CUBE (weekday, holiday, vendor)
+    exported_to: serving.trips_calendar_cube
+  - name: gold.borough_flows
+    owner: MB
+    upstream: [gold.fact_trips, gold.dim_zone]
+    description: GROUPING SETS origin-destination between boroughs
+    exported_to: serving.borough_flows
   - name: gold.demand_features
     owner: MB
     upstream: [gold.zone_hourly]
@@ -66,6 +99,16 @@ datasets:
     owner: MB
     upstream: [gold.demand_features, mlflow model taxi-demand]
     exported_to: serving.demand_forecast
+
+  # ---------- Serving-only monitoring tables ----------
+  - name: serving.stream_progress
+    owner: AO
+    upstream: [streaming queries via common/progress.py]
+    description: per micro-batch Kafka lag, rates and duration (Grafana platform dashboard)
+  - name: serving.model_runs
+    owner: MB
+    upstream: [ml/train_demand.py, mlflow model taxi-demand]
+    description: metrics of each registered model version (drift monitoring)
 
 access:
   minio: lakehouse bucket "lake", credentials only in .env (never committed)
