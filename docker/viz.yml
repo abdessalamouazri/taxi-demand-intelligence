@@ -40,5 +40,7 @@ services:
       SERVING_URI: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres/serving
       ADMIN_USER: ${ADMIN_USER}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
-    volumes: [./superset/superset_config.py:/app/pythonpath/superset_config.py:ro]
+    volumes:
+      - ./superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - ./superset/dashboard:/app/dashboard:ro
     command: ["sh", "/app/pythonpath_init/init.sh"]
