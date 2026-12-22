@@ -1,0 +1,71 @@
+{
+  "uid": "taxi-platform",
+  "title": "Taxi - Platform health & model",
+  "refresh": "30s",
+  "time": {"from": "now-1h", "to": "now"},
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Service health (Prometheus up)",
+      "gridPos": {"x": 0, "y": 0, "w": 18, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "options": {"colorMode": "background", "textMode": "value_and_name", "graphMode": "none"},
+      "fieldConfig": {"defaults": {
+        "mappings": [{"type": "value", "options": {
+          "0": {"text": "DOWN", "color": "red"}, "1": {"text": "UP", "color": "green"}}}],
+        "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}},
+      "targets": [{"refId": "A", "expr": "up", "legendFormat": "{{job}}", "instant": true}]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Live data freshness",
+      "description": "Time since the last finished minute in kpi_live (end-to-end: producer -> Kafka -> Bronze -> Silver -> KPI, three 30 s micro-batch stages, ~3-4 min normal).",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "fieldConfig": {"defaults": {"unit": "s",
+        "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 300}, {"color": "red", "value": 600}]}}},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT EXTRACT(EPOCH FROM now() - max(window_end)) AS seconds FROM kpi_live"}]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Kafka consumer lag (offsets behind latest)",
+      "description": "Reported by the Spark Kafka source each micro-batch (Spark does not commit consumer-group offsets).",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "targets": [{"refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT ts AS time, query AS metric, offsets_behind FROM stream_progress WHERE $__timeFilter(ts) AND offsets_behind IS NOT NULL ORDER BY 1"}]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Micro-batch duration (ms)",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "fieldConfig": {"defaults": {"unit": "ms"}},
+      "targets": [{"refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT ts AS time, query AS metric, batch_ms FROM stream_progress WHERE $__timeFilter(ts) ORDER BY 1"}]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Rows processed / s per query",
+      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "targets": [{"refId": "A", "format": "time_series", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT ts AS time, query AS metric, processed_rows_per_s FROM stream_progress WHERE $__timeFilter(ts) AND processed_rows_per_s <> 'NaN' ORDER BY 1"}]
+    },
+    {
+      "id": 6, "type": "barchart", "title": "Model drift: MAE / RMSE by version",
+      "gridPos": {"x": 12, "y": 12, "w": 6, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "options": {"xField": "version", "showValue": "always"},
+      "fieldConfig": {"defaults": {"decimals": 2}},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT 'v' || version AS version, mae AS \"MAE\", rmse AS \"RMSE\" FROM model_runs ORDER BY model_runs.version"}]
+    },
+    {
+      "id": 7, "type": "barchart", "title": "Backtest MAE per day (current model)",
+      "gridPos": {"x": 18, "y": 12, "w": 6, "h": 8},
+      "datasource": {"type": "grafana-postgresql-datasource", "uid": "serving"},
+      "options": {"xField": "day", "showValue": "never", "xTickLabelRotation": -45, "xTickLabelSpacing": 30},
+      "fieldConfig": {"defaults": {"decimals": 2}},
+      "targets": [{"refId": "A", "format": "table", "rawQuery": true, "editorMode": "code",
+        "rawSql": "SELECT TO_CHAR(date_trunc('day', pickup_hour), 'MM-DD') AS day, AVG(ABS(actual - predicted)) AS \"MAE\" FROM demand_backtest GROUP BY 1 ORDER BY 1"}]
+    }
+  ]
+}
