@@ -31,4 +31,5 @@ services:
                /opt/airflow-venv/bin/airflow users create --role Admin --username ${ADMIN_USER}
                  --password ${ADMIN_PASSWORD} --firstname Admin --lastname User --email admin@example.com ||
                /opt/airflow-venv/bin/airflow users reset-password -u ${ADMIN_USER} -p ${ADMIN_PASSWORD};
+               /opt/airflow-venv/bin/airflow pools set spark 1 'one Spark batch job at a time';
                exec /opt/airflow-venv/bin/airflow standalone"

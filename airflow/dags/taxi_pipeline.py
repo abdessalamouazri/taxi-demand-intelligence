@@ -12,7 +12,8 @@ SUBMIT = "cd /opt/jobs && /opt/spark/bin/spark-submit --conf spark.driver.host=a
 
 
 def spark_task(task_id: str, job: str) -> BashOperator:
-    return BashOperator(task_id=task_id, bash_command=SUBMIT.format(job))
+    # pool "spark" has 1 slot: batch jobs run one at a time so the streams keep their cores
+    return BashOperator(task_id=task_id, bash_command=SUBMIT.format(job), pool="spark")
 
 
 with DAG(
