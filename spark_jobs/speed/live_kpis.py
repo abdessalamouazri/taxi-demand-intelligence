@@ -41,8 +41,8 @@ def start(spark: SparkSession):
                      .agg(F.count("*").alias("trips"), F.sum("total_amount").alias("revenue"),
                           F.avg("trip_distance").alias("avg_distance"),
                           F.avg("duration_min").alias("avg_duration")))
-    q1 = (per_minute.writeStream.outputMode("update").foreachBatch(_to_postgres)
+    q1 = (per_minute.writeStream.queryName("kpi_live").outputMode("update").foreachBatch(_to_postgres)
           .option("checkpointLocation", checkpoint("kpi_live")).trigger(processingTime="30 seconds").start())
-    q2 = (per_zone_hour.writeStream.outputMode("update").foreachBatch(_to_gold)
+    q2 = (per_zone_hour.writeStream.queryName("zone_hourly_speed").outputMode("update").foreachBatch(_to_gold)
           .option("checkpointLocation", checkpoint("zone_hourly_speed")).trigger(processingTime="1 minute").start())
     return q1, q2

@@ -31,6 +31,6 @@ def start(spark: SparkSession):
              .withColumn("event_time", F.to_timestamp("event_time"))
              .withColumn("driver_key", pseudonymize("driver_id"))
              .drop("driver_id"))
-    return (trips.writeStream.foreachBatch(_write)
+    return (trips.writeStream.queryName("silver_trips_live").foreachBatch(_write)
             .option("checkpointLocation", checkpoint("silver_trips_live"))
             .trigger(processingTime="30 seconds").start())

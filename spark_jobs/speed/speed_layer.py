@@ -4,10 +4,12 @@ import time
 from delta.tables import DeltaTable
 
 from common.config import path
+from common.progress import monitor
 from common.spark import get_spark
 from speed import live_kpis, live_silver
 
 spark = get_spark("speed-layer", cores=1)
+monitor(spark)
 live_silver.start(spark)
 
 # live_kpis reads silver/trips_live, created by the first micro-batch above.
