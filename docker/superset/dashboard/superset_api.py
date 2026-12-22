@@ -15,7 +15,7 @@ class Superset:
             try:
                 if self.s.get(f"{BASE}/health", timeout=5).ok:
                     break
-            except requests.ConnectionError:
+            except requests.RequestException:  # refused or slow while gunicorn warms up
                 pass
             time.sleep(5)
         token = self.s.post(f"{BASE}/api/v1/security/login", json={
