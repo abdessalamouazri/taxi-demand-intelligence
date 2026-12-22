@@ -2,14 +2,10 @@
 from pyspark.sql import Window
 from pyspark.sql import functions as F
 
-from common.config import path
+from common.config import HOLIDAYS, path
 from common.spark import get_spark
 
 spark = get_spark("gold-features")
-
-# 2024 US federal holidays covered by the data.
-HOLIDAYS = ["2024-01-01", "2024-01-15", "2024-02-19", "2024-05-27", "2024-06-19",
-            "2024-07-04", "2024-09-02", "2024-10-14", "2024-11-11", "2024-11-28", "2024-12-25"]
 
 hourly = spark.read.format("delta").load(path("gold", "zone_hourly")).select("pu_zone_id", "pickup_hour", "trips")
 

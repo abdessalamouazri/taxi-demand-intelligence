@@ -29,12 +29,14 @@ with DAG(
     silver_trips = spark_task("silver_trips_with_gx", "silver/trips_batch.py")
     silver_drivers = spark_task("silver_drivers_cdc", "silver/drivers.py")
     zone_hourly = spark_task("gold_zone_hourly_reconcile", "gold/zone_hourly.py")
+    star = spark_task("gold_star_schema", "gold/star.py")
     cube = spark_task("gold_cube", "gold/cube.py")
     features = spark_task("gold_demand_features", "gold/features.py")
     train = spark_task("ml_train_and_register", "ml/train_demand.py")
     score = spark_task("ml_score_next_hour", "ml/score_demand.py")
     optimize = spark_task("maintenance_optimize", "maintenance/optimize.py")
 
-    bronze >> silver_trips >> [zone_hourly, cube]
+    bronze >> silver_trips >> [zone_hourly, star]
+    star >> cube
     zone_hourly >> features >> train >> score
     silver_drivers >> optimize
