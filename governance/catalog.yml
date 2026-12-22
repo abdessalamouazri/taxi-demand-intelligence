@@ -110,7 +110,14 @@ datasets:
     upstream: [ml/train_demand.py, mlflow model taxi-demand]
     description: metrics of each registered model version (drift monitoring)
 
-access:
-  minio: lakehouse bucket "lake", credentials only in .env (never committed)
-  postgres.fleet: source system, read by Debezium only
-  postgres.serving: read-only role for Superset and Grafana (to add before production)
+access:  # least privilege; every secret lives only in .env (never committed)
+  minio:
+    root: administration only (minio-init), never used by jobs
+    spark: read/write on bucket "lake" only, no admin rights (all Spark jobs and Airflow)
+    analyst: read-only on lake/gold/* (no Bronze/Silver, so no raw PII)
+  postgres:
+    fleet: source system with PII; CONNECT revoked from PUBLIC, read by Debezium only
+    serving: role "reader" (SELECT only) used by Superset and Grafana; Spark writes as owner
+  superset:
+    Admin: full rights (admin user)
+    TaxiViewer: dashboards and charts read-only, serving database only, no SQL Lab (viewer user)

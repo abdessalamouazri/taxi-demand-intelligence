@@ -3,8 +3,8 @@ x-spark: &spark
   pull_policy: never  # built by the spark-master service
   image: taxi-spark:latest
   environment: &spark-env
-    AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
-    AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
+    AWS_ACCESS_KEY_ID: ${SPARK_S3_ACCESS_KEY}   # least-privilege user, see docker/minio
+    AWS_SECRET_ACCESS_KEY: ${SPARK_S3_SECRET_KEY}
     POSTGRES_USER: ${POSTGRES_USER}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     PII_SALT: ${PII_SALT}
@@ -21,6 +21,8 @@ services:
     <<: *spark
     build: {context: ./spark, target: spark}
     container_name: spark-master
+    depends_on:
+      minio-init: {condition: service_completed_successfully}   # Spark's MinIO user must exist
     command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
     ports: ["8080:8080", "7077:7077"]
 

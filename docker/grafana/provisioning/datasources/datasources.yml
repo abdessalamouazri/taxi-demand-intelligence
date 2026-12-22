@@ -4,8 +4,8 @@ datasources:
     uid: serving
     type: grafana-postgresql-datasource
     url: postgres:5432
-    user: $POSTGRES_USER
-    secureJsonData: {password: $POSTGRES_PASSWORD}
+    user: reader   # read-only role (docker/postgres/init/04_reader.sh)
+    secureJsonData: {password: $READER_PASSWORD}
     jsonData: {database: serving, sslmode: disable, postgresVersion: 1600}
   - name: Prometheus
     uid: prometheus
