@@ -16,6 +16,7 @@ services:
       kafka: {condition: service_healthy}
     environment:
       REPLAY_SPEED: ${REPLAY_SPEED}
+      REPLAY_FROM: ${REPLAY_FROM:-}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     command: python producer/replay_trips.py

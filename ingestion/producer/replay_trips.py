@@ -20,7 +20,8 @@ from confluent_kafka import Consumer, Producer, TopicPartition
 
 TOPIC = os.getenv("TOPIC", "trips_live")
 SPEED = float(os.getenv("REPLAY_SPEED", "60"))
-FILES = sorted(glob.glob("/data/raw/replay/*.parquet"))
+# Newest month wins: dropping the next month in data/raw/replay moves the live stream forward.
+REPLAY_FILE = sorted(glob.glob("/data/raw/replay/*.parquet"))[-1]
 
 
 def last_replayed_pickup() -> datetime | None:
@@ -42,14 +43,16 @@ def last_replayed_pickup() -> datetime | None:
 
 def load_sorted_trips():
     """Keep only trips inside the file's month (raw files contain outlier dates)."""
-    year, month = map(int, FILES[0].rsplit("_", 1)[1][:7].split("-"))
+    year, month = map(int, REPLAY_FILE.rsplit("_", 1)[1][:7].split("-"))
     start = datetime(year, month, 1)
     end = datetime(year + month // 12, month % 12 + 1, 1)
-    resume = last_replayed_pickup()
+    # REPLAY_FROM overrides Kafka (e.g. after Kafka lost its log): resume after that pickup.
+    override = os.getenv("REPLAY_FROM")
+    resume = datetime.fromisoformat(override) if override else last_replayed_pickup()
     if resume:
         print(f"Resuming after {resume}", flush=True)
         start = max(start, resume + timedelta(seconds=1))
-    table = pq.read_table(FILES[0])
+    table = pq.read_table(REPLAY_FILE)
     pickup = table["tpep_pickup_datetime"]
     table = table.filter(pc.and_(pc.greater_equal(pickup, start), pc.less(pickup, end)))
     return table.sort_by("tpep_pickup_datetime")
@@ -79,7 +82,7 @@ def to_event(row: dict, event_time: datetime) -> bytes:
 def main() -> None:
     producer = Producer({"bootstrap.servers": os.getenv("KAFKA", "kafka:9092"), "linger.ms": 50})
     table = load_sorted_trips()
-    print(f"Replaying {table.num_rows:,} trips from {FILES[0]} at x{SPEED}", flush=True)
+    print(f"Replaying {table.num_rows:,} trips from {REPLAY_FILE} at x{SPEED}", flush=True)
 
     first = table["tpep_pickup_datetime"][0].as_py()
     start_wall = datetime.now(timezone.utc)
