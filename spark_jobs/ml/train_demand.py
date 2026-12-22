@@ -2,7 +2,7 @@
 
 Time-based split: the last 14 days are the test set (no future leakage).
 """
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import mlflow
 import mlflow.spark
@@ -13,6 +13,7 @@ from pyspark.ml.regression import GBTRegressor, LinearRegression, RandomForestRe
 from pyspark.sql import functions as F
 
 from common.config import PG_PROPS, PG_URL, path
+from common.serving import upsert
 from common.spark import get_spark
 
 FEATURES = ["pu_zone_id", "hour_of_day", "day_of_week", "is_weekend", "is_holiday",
@@ -54,8 +55,12 @@ for name, estimator in CANDIDATES.items():
             best = (run.info.run_id, metrics, name, preds)
 
 run_id, metrics, name, preds = best
-mlflow.register_model(f"runs:/{run_id}/model", MODEL_NAME)
-print(f"Registered {MODEL_NAME} <- {name} (rmse={metrics['rmse']:.2f})")
+version = mlflow.register_model(f"runs:/{run_id}/model", MODEL_NAME).version
+print(f"Registered {MODEL_NAME} v{version} <- {name} (rmse={metrics['rmse']:.2f})")
+
+# One row per training run: Grafana plots MAE across runs to spot model drift.
+upsert("model_runs", [(datetime.now(), int(version), name, metrics["rmse"], metrics["mae"], metrics["r2"], str(cutoff))],
+       ["trained_at", "version", "algorithm", "rmse", "mae", "r2", "test_from"], key=["version"])
 
 # Backtest table for the business dashboard: predicted vs actual on the test period.
 (preds.select("pu_zone_id", "pickup_hour", F.col(LABEL).alias("actual"),
