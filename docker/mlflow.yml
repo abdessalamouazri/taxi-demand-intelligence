@@ -1,6 +1,7 @@
 # MLflow tracking server + model registry. Artifacts are proxied (clients need no S3 setup).
 services:
   mlflow:
+    profiles: [ml]
     image: ghcr.io/mlflow/mlflow:v2.18.0
     container_name: mlflow
     command: >

@@ -1,6 +1,7 @@
 # Airflow (LocalExecutor, metadata in Postgres). UI: http://localhost:8088
 services:
   airflow:
+    profiles: [orchestration]
     build: {context: ./spark, target: airflow}
     image: taxi-airflow:latest
     container_name: airflow

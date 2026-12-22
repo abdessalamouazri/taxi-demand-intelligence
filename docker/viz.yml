@@ -1,6 +1,7 @@
 # Restitution: Superset (business BI), Grafana + Prometheus (real-time monitoring).
 services:
   kafka-exporter:
+    profiles: [viz]
     image: danielqsj/kafka-exporter:v1.8.0
     container_name: kafka-exporter
     command: ["--kafka.server=kafka:9092"]
@@ -9,12 +10,14 @@ services:
     restart: unless-stopped
 
   prometheus:
+    profiles: [viz]
     image: prom/prometheus:v2.55.1
     container_name: prometheus
     ports: ["9090:9090"]
     volumes: [./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro]
 
   grafana:
+    profiles: [viz]
     image: grafana/grafana:11.3.1
     container_name: grafana
     ports: ["3000:3000"]
@@ -28,6 +31,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
 
   superset:
+    profiles: [viz]
     build: ./superset
     image: taxi-superset:latest
     container_name: superset

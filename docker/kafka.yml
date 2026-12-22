@@ -59,6 +59,7 @@ services:
     entrypoint: ["sh", "/debezium/register.sh"]
 
   kafka-ui:
+    profiles: [viz]
     image: provectuslabs/kafka-ui:v0.7.2
     container_name: kafka-ui
     depends_on:

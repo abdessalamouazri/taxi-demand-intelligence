@@ -37,6 +37,7 @@ services:
 
   # Long-running streaming apps (speed path). Batch jobs are triggered by Airflow.
   stream-bronze:
+    profiles: [streaming]
     <<: *spark
     container_name: stream-bronze
     hostname: stream-bronze
@@ -45,6 +46,7 @@ services:
     command: /opt/spark/bin/spark-submit --conf spark.executor.memory=1g --conf spark.driver.host=stream-bronze bronze/stream_ingest.py
 
   stream-speed:
+    profiles: [streaming]
     <<: *spark
     container_name: stream-speed
     hostname: stream-speed

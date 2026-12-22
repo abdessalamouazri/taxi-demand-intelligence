@@ -9,6 +9,7 @@ x-tools: &tools
 
 services:
   producer:
+    profiles: [streaming]
     <<: *tools
     build: ./tools
     container_name: producer
@@ -22,6 +23,7 @@ services:
     command: python producer/replay_trips.py
 
   fleet-simulator:
+    profiles: [streaming]
     <<: *tools
     container_name: fleet-simulator
     depends_on:
