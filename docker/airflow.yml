@@ -25,6 +25,7 @@ services:
     volumes:
       - ../airflow/dags:/opt/airflow/dags
       - ../spark_jobs:/opt/jobs
+      - ../tests:/opt/tests:ro
       - ../data:/data
       - ./spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
     command: >

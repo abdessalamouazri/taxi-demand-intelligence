@@ -1,4 +1,4 @@
-"""Daily batch pipeline: Bronze -> Silver (GX gate) -> Gold -> ML train -> scoring.
+"""Daily batch pipeline: Bronze -> Silver (GX gate) -> Gold -> ML train -> scoring -> smoke test.
 
 Each task submits one Spark job from spark_jobs/ to the standalone cluster.
 The streaming apps (stream-bronze, stream-speed) run continuously outside Airflow.
@@ -36,8 +36,10 @@ with DAG(
     score = spark_task("ml_score_next_hour", "ml/score_demand.py")
     purge = spark_task("maintenance_purge_bronze", "maintenance/purge_bronze.py")
     optimize = spark_task("maintenance_optimize", "maintenance/optimize.py")
+    smoke = spark_task("smoke_test", "/opt/tests/smoke_test.py")
 
     bronze >> silver_trips >> [zone_hourly, star]
     star >> cube
     zone_hourly >> features >> train >> score
     silver_drivers >> purge >> optimize  # VACUUM in optimize removes purged files
+    [score, cube, optimize] >> smoke  # end-to-end checks on the fresh data
