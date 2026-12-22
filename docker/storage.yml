@@ -25,6 +25,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_DEFAULT_BUCKETS: lake
+      MINIO_PROMETHEUS_AUTH_TYPE: public   # lets Prometheus scrape /minio/v2/metrics/cluster
     ports: ["9000:9000", "9001:9001"]
     volumes: [minio_data:/bitnami/minio/data]
     healthcheck:
